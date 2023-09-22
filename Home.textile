@@ -1,0 +1,45 @@
+Scratch notes on installing the tools:
+I have a beefy pc that has an NVIDIA GeForce RTX 3090 and I wanted to use it for a Keras stable diffusion experiment.  I have followed the following instructions to get it working with Windows11 WSL2:
+https://www.tensorflow.org/install/pip#windows-wsl2
+
+The important components of this project are the following:
+
+conda install -c conda-forge cudatoolkit=11.8.0
+python3 -m pip install nvidia-cudnn-cu11==8.6.0.163 tensorflow==2.13.*
+mkdir -p $CONDA_PREFIX/etc/conda/activate.d
+echo 'CUDNN_PATH=$(dirname $(python -c "import nvidia.cudnn;print(nvidia.cudnn.__file__)"))' >> $CONDA_PREFIX/etc/conda/activate.d/env_vars.sh
+echo 'export LD_LIBRARY_PATH=$CUDNN_PATH/lib:$CONDA_PREFIX/lib/:$LD_LIBRARY_PATH' >> $CONDA_PREFIX/etc/conda/activate.d/env_vars.sh
+source $CONDA_PREFIX/etc/conda/activate.d/env_vars.sh
+- Verify install:
+python3 -c "import tensorflow as tf; print(tf.config.list_physical_devices('GPU'))"
+
+As a note I did run into some trouble when trying to use the cuda cores for my stable diffusion.  I ended up adding the following to the installation:
+
+pip install –upgrade TensorFlow
+export XLA_FLAGS=–-xla_gpu_cuda_data_dir=$CONDA_PREFIX/lib
+sudo apt update
+sudo apt install nvidia-cuda-toolkit
+
+I also had to place a library in the correct place.  Eventually it ended up getting fixed by placing the library in the same folder as the python script running the model.  Below is the library name, if you have installed everything correctly the library will be in: cp ~/miniconda3/envs/tf/lib/libdevice.10.bc
+
+As you can see, I used miniconda to create a python virtual environment. Below is the beginning of my python script that utilizes the cuda cores.  As written this is about 10x faster than running this stable diffusion off my cpu.
+
+<pre><code>
+\# Model
+from tensorflow import keras
+import  keras_cv
+keras.mixed_precision.set_global_policy("mixed_float16")
+import sys
+
+
+\# Visualization
+import matplotlib.pyplot as plt
+
+\# Save the image
+from PIL import Image
+
+\# Create a model
+model = keras_cv.models.StableDiffusion(img_height=800,
+                                        img_width=1200,
+                                        jit_compile=True)
+</code></pre>
